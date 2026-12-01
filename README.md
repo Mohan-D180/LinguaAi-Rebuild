@@ -79,7 +79,7 @@ Set `GEMINI_MODEL` for the preferred model and `GEMINI_FALLBACK_MODELS` for a co
 
 ## Vercel deployment
 
-Use the repository root as the Vercel project root. Vercel builds the frontend with `npm run build` and routes `/api/*` to `api/[...path].js`.
+Set Vercel's **Root Directory** to the repository root (the folder containing `api/`, `server/`, `package.json`, and `vercel.json`). If it points to `client/`, the static page may deploy without the API function. Vercel builds the frontend with `npm run build` and routes `/api/*` to `api/[...path].js`.
 
 Configure these server-side environment variables in Vercel:
 
@@ -93,6 +93,8 @@ Configure these server-side environment variables in Vercel:
 - `GEMINI_MODEL` and `GEMINI_FALLBACK_MODELS`, if overriding defaults
 
 Run `npm run migrate` against the deployment database before using the app. Production startup requires `DATABASE_URL` and `JWT_SECRET`. Keep all credentials server-side; never expose secrets through `VITE_` variables.
+
+If an API request returns a Vercel HTML error page instead of JSON, confirm the Root Directory is the repository root, verify that the deployment includes the `api/[...path].js` function, and check Vercel Function Logs. Also confirm `DATABASE_URL` and `JWT_SECRET` are set for the deployment environment.
 
 ## API
 

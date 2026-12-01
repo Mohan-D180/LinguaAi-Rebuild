@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRealtimeClient } from '@neon/realtime/client';
 import { Activity, ArrowUp, AudioLines, BookOpen, Check, ChevronDown, Headphones, LogOut, Mic, MicOff, MessageCircle, Send, Settings2, Sparkles, Volume2, VolumeX, Waves } from 'lucide-react';
+import { readApiResponse } from './api-response.js';
 import Dashboard from './Dashboard.jsx';
 import './style.css';
 import './dashboard.css';
@@ -70,7 +71,9 @@ function App() {
   const welcomeSpokenRef = useRef(false);
 
   useEffect(() => {
-    fetch(`${API}/health`).then(r => r.json()).then(data => {
+    fetch(`${API}/health`).then(async response => {
+      const data = await readApiResponse(response);
+      if (!response.ok) throw new Error(data.error || 'API health check failed.');
       setApiStatus('online');
       setGeminiReady(data.geminiConfigured);
     }).catch(() => setApiStatus('offline'));
@@ -239,7 +242,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, profession, contact, password }),
       });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || 'Authentication failed.');
       localStorage.setItem('lingua-token', data.token);
       localStorage.setItem('lingua-user', JSON.stringify(data.user));
@@ -273,7 +276,7 @@ function App() {
     setDashboardError('');
     try {
       const response = await fetch(`${API}/dashboard`, { headers: { Authorization: `Bearer ${token}` } });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || 'Could not load your learning dashboard.');
       dashboardTurnCountRef.current = data.summary.turns;
       setDashboard(data);
@@ -307,7 +310,7 @@ function App() {
       const response = await fetch(`${API}/dashboard/live-query`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || 'Could not connect live dashboard updates.');
       if (!active) return;
 
@@ -349,7 +352,7 @@ function App() {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ mastered }),
     });
-    const data = await response.json();
+    const data = await readApiResponse(response);
     if (!response.ok) throw new Error(data.error || 'Could not update this correction.');
     await loadDashboard();
   }
@@ -370,7 +373,7 @@ function App() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ message: clean, history, language, mode, conversationId }),
       });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || 'Could not get a response.');
       setConversationId(data.conversationId);
       setMessages(prev => [...prev, { role: 'assistant', text: data.reply, corrections: data.corrections || [] }]);
