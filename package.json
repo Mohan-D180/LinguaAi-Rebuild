@@ -9,7 +9,7 @@
     "dev:client": "vite --host 0.0.0.0",
     "build": "vite build",
     "start": "node server/index.js",
-    "check": "node --check server/index.js && node --check server/db.js && node --check server/migrate.js && node --check server/model-fallback.js && node --check server/neon-ai-gateway.js && node --check server/tutor-response.js && node --check \"api/[...path].js\"",
+    "check": "node --check server/index.js && node --check server/db.js && node --check server/migrate.js && node --check server/model-fallback.js && node --check server/neon-ai-gateway.js && node --check server/tutor-response.js && node --check api/index.js",
     "test": "node --test",
     "migrate": "node server/migrate.js"
   },

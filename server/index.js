@@ -13,12 +13,7 @@ import { ensureSchemaReady, getPool, pool, withTransaction } from './db.js';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
-if ((process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') && !process.env.JWT_SECRET) {
-  throw new Error('Set JWT_SECRET in the production environment before deploying.');
-}
-if ((process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') && !process.env.DATABASE_URL) {
-  throw new Error('Set DATABASE_URL in the production environment before deploying.');
-}
+const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
 const jwtSecret = process.env.JWT_SECRET || 'local-development-only-change-this-secret';
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const modelCandidates = getModelCandidates(
@@ -127,7 +122,16 @@ function createSessionToken(user) {
   return jwt.sign({ sub: user.id }, jwtSecret, { expiresIn: '7d' });
 }
 
+function ensureJwtConfigured(res) {
+  if (isProduction && !process.env.JWT_SECRET) {
+    res.status(503).json({ error: 'Authentication is not configured. Set JWT_SECRET in the Vercel environment variables.' });
+    return false;
+  }
+  return true;
+}
+
 function requireAuth(req, res, next) {
+  if (!ensureJwtConfigured(res)) return;
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).json({ error: 'Please log in to continue.' });
   try {
@@ -143,9 +147,15 @@ function requireAuth(req, res, next) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'ok',
+  const missingConfiguration = [];
+  if (!pool) missingConfiguration.push('DATABASE_URL');
+  if (isProduction && !process.env.JWT_SECRET) missingConfiguration.push('JWT_SECRET');
+  res.status(missingConfiguration.length ? 503 : 200).json({
+    status: missingConfiguration.length ? 'configuration_required' : 'ok',
     service: 'linguaai',
+    ...(missingConfiguration.length
+      ? { error: `Missing required environment variables: ${missingConfiguration.join(', ')}.` }
+      : {}),
     model,
     geminiConfigured: Boolean(directAi || gatewayAi),
     aiGatewayConfigured: Boolean(gatewayAi),
@@ -155,6 +165,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.post('/api/auth/register', async (req, res) => {
+  if (!ensureJwtConfigured(res)) return;
   if (!await prepareDatabase(res)) return;
   try {
     const name = String(req.body?.name || '').trim();
@@ -187,6 +198,7 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  if (!ensureJwtConfigured(res)) return;
   if (!await prepareDatabase(res)) return;
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
